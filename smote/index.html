@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMOTE explicado paso a paso | Machine Learning Interactivo</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="container hero-inner">
+      <div class="badge">Machine Learning · Manejo de Datos Desbalanceados</div>
+      <h1>Algoritmo <span>SMOTE</span> explicado de forma visual e interactiva</h1>
+      <p class="hero-subtitle">
+        <strong>Synthetic Minority Over-sampling Technique</strong> (Chawla et al., 2002):
+        en lugar de duplicar registros existentes de la clase minoritaria, SMOTE crea
+        <em>muestras sintéticas nuevas</em> interpolando entre puntos cercanos en el espacio de características.
+      </p>
+      <nav class="quick-nav" aria-label="Secciones principales">
+        <a href="#problema">1. ¿Por qué SMOTE?</a>
+        <a href="#simulador">2. Simulador interactivo</a>
+        <a href="#matematica">3. Fórmula y pasos</a>
+        <a href="#cuidados">4. Buenas prácticas</a>
+        <a href="#quiz">5. Comprueba lo aprendido</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Sección 1: El problema -->
+    <section id="problema" class="card-section">
+      <div class="section-header">
+        <span class="step-pill">01 · Intuición</span>
+        <h2>El problema del desbalanceo de clases</h2>
+      </div>
+      <p>
+        En problemas reales —como detección de fraude bancario, diagnóstico de enfermedades raras o fallos industriales—
+        una clase aparece muchísimo menos que la otra (por ejemplo, <strong>95% negativos</strong> vs. <strong>5% positivos</strong>).
+        Un modelo estándar tiende a ignorar la clase minoritaria porque acertar siempre la mayoría ya le da 95% de exactitud.
+      </p>
+
+      <div class="comparison-grid">
+        <article class="info-card warn">
+          <h3>Sobremuestreo aleatorio (Duplicar)</h3>
+          <p>
+            Copia exactamente los mismos puntos minoritarios una y otra vez.
+          </p>
+          <ul>
+            <li>No aporta información nueva al modelo.</li>
+            <li>Favorece el <strong>sobreajuste (overfitting)</strong> sobre puntos concretos.</li>
+            <li>La frontera de decisión queda muy estrecha alrededor de copias idénticas.</li>
+          </ul>
+        </article>
+
+        <article class="info-card success">
+          <h3>SMOTE (Interpolar vecinos)</h3>
+          <p>
+            Genera ejemplos sintéticos nuevos trazando segmentos entre cada punto minoritario y sus
+            <em>k</em> vecinos minoritarios más cercanos.
+          </p>
+          <ul>
+            <li>Amplía de manera suave la región de decisión de la clase minoritaria.</li>
+            <li>Reduce el riesgo de memorizar exactamente los mismos puntos.</li>
+            <li>Es fácil de parametrizar con <code>k</code> y el porcentaje de sobremuestreo.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- Sección 2: Simulador Interactivo -->
+    <section id="simulador" class="card-section">
+      <div class="section-header">
+        <span class="step-pill">02 · Laboratorio visual</span>
+        <h2>Simulador interactivo paso a paso</h2>
+      </div>
+      <p>
+        Explora cómo SMOTE selecciona un punto minoritario <strong>x<sub>i</sub></strong>, busca sus
+        <strong>k</strong> vecinos más cercanos de la misma clase, elige uno al azar (<strong>x<sub>zi</sub></strong>)
+        y coloca una nueva muestra sintética en algún punto del segmento que los une.
+      </p>
+
+      <div class="simulator-layout">
+        <!-- Columna izquierda: Canvas y leyenda -->
+        <div class="canvas-panel">
+          <div class="canvas-toolbar">
+            <div class="mode-group" role="group" aria-label="Modo de clic en el lienzo">
+              <span class="toolbar-label">Clic en el gráfico:</span>
+              <button type="button" class="chip-btn active" data-click-mode="minority">+ Minoritaria</button>
+              <button type="button" class="chip-btn" data-click-mode="majority">+ Mayoritaria</button>
+              <button type="button" class="chip-btn" data-click-mode="inspect">Inspeccionar</button>
+            </div>
+            <button type="button" id="btnLimpiarSinteticos" class="ghost-btn">Limpiar sintéticos</button>
+          </div>
+
+          <div class="canvas-wrapper">
+            <canvas id="smoteCanvas" width="720" height="460" aria-label="Espacio de características 2D para simular SMOTE"></canvas>
+          </div>
+
+          <div class="legend" aria-label="Leyenda del gráfico">
+            <div class="legend-item">
+              <span class="dot majority"></span>
+              <span>Clase mayoritaria (0)</span>
+            </div>
+            <div class="legend-item">
+              <span class="dot minority"></span>
+              <span>Minoritaria original (1)</span>
+            </div>
+            <div class="legend-item">
+              <span class="dot synthetic"></span>
+              <span>Sintética generada (SMOTE)</span>
+            </div>
+            <div class="legend-item">
+              <span class="dot active-point"></span>
+              <span>Punto base x<sub>i</sub></span>
+            </div>
+            <div class="legend-item">
+              <span class="line-sample"></span>
+              <span>Vecinos k-NN / Interpolación</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Columna derecha: Controles y bitácora matemática -->
+        <aside class="controls-panel">
+          <div class="control-box">
+            <label for="datasetSelect">Escenario de datos</label>
+            <select id="datasetSelect">
+              <option value="classic">Desbalanceo clásico (2 grupos)</option>
+              <option value="border">Frontera cercana (superposición leve)</option>
+              <option value="islands">Minoría en 2 subgrupos</option>
+              <option value="empty">Lienzo vacío (dibuja tus puntos)</option>
+            </select>
+          </div>
+
+          <div class="control-box">
+            <div class="label-row">
+              <label for="kSlider">Vecinos cercanos (<strong>k</strong>)</label>
+              <span id="kValueBadge" class="value-badge">k = 3</span>
+            </div>
+            <input type="range" id="kSlider" min="1" max="7" value="3" />
+            <small id="kHint" class="hint-text">Se buscan los 3 vecinos minoritarios más cercanos.</small>
+          </div>
+
+          <div class="control-box">
+            <div class="label-row">
+              <label for="oversampleSlider">Sobremuestreo (<strong>N%</strong>)</label>
+              <span id="oversampleBadge" class="value-badge">200%</span>
+            </div>
+            <input type="range" id="oversampleSlider" min="100" max="500" step="100" value="200" />
+            <small id="oversampleHint" class="hint-text">2 muestras sintéticas por cada punto minoritario original.</small>
+          </div>
+
+          <div class="action-buttons">
+            <button type="button" id="btnPaso" class="primary-btn">Siguiente paso (1 → 4)</button>
+            <button type="button" id="btnUnaMuestra" class="secondary-btn">Generar 1 muestra completa</button>
+            <button type="button" id="btnEjecutarTodo" class="accent-btn">Ejecutar SMOTE completo</button>
+            <button type="button" id="btnReiniciarDataset" class="ghost-btn full-width">Restaurar escenario</button>
+          </div>
+
+          <!-- Estado actual paso a paso -->
+          <div class="step-inspector" aria-live="polite">
+            <div class="inspector-header">
+              <span id="stepStageBadge" class="stage-pill">Listo</span>
+              <strong>Cálculo en vivo</strong>
+            </div>
+            <p id="stepDescription" class="step-desc">
+              Pulsa <strong>Siguiente paso</strong> para recorrer el algoritmo en detalle o
+              <strong>Ejecutar SMOTE completo</strong> para balancear el conjunto.
+            </p>
+            <div id="mathLiveBox" class="math-live-box">
+              Esperando selección de <code>x_i</code>...
+            </div>
+          </div>
+
+          <!-- Métricas de balanceo -->
+          <div class="metrics-card">
+            <div class="metrics-row">
+              <div>
+                <span class="metric-label">Mayoritaria</span>
+                <strong id="countMajority">0</strong>
+              </div>
+              <div>
+                <span class="metric-label">Minoritaria orig.</span>
+                <strong id="countMinority">0</strong>
+              </div>
+              <div>
+                <span class="metric-label">Sintéticas</span>
+                <strong id="countSynthetic">0</strong>
+              </div>
+              <div>
+                <span class="metric-label">Razón (Min : May)</span>
+                <strong id="ratioDisplay">1 : 1</strong>
+              </div>
+            </div>
+            <div class="balance-bar" aria-label="Proporción de clases">
+              <div id="barMajority" class="bar-seg majority" style="width: 80%"></div>
+              <div id="barMinority" class="bar-seg minority" style="width: 20%"></div>
+              <div id="barSynthetic" class="bar-seg synthetic" style="width: 0%"></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Sección 3: Matemática y Pseudocódigo -->
+    <section id="matematica" class="card-section">
+      <div class="section-header">
+        <span class="step-pill">03 · Fundamento</span>
+        <h2>La fórmula y los 4 pasos de SMOTE</h2>
+      </div>
+
+      <div class="formula-banner">
+        <div class="formula-title">Interpolación lineal en el espacio de características</div>
+        <div class="formula-eq">
+          x<sub>nuevo</sub> = x<sub>i</sub> + λ · (x<sub>zi</sub> − x<sub>i</sub>), &nbsp;&nbsp;con λ ∈ [0, 1]
+        </div>
+        <p class="formula-caption">
+          Donde <strong>x<sub>i</sub></strong> es un ejemplo minoritario, <strong>x<sub>zi</sub></strong> es uno de sus
+          <em>k</em> vecinos minoritarios más cercanos elegido al azar, y <strong>λ</strong> es un número aleatorio uniforme entre 0 y 1.
+        </p>
+      </div>
+
+      <div class="steps-grid">
+        <article class="step-card">
+          <div class="step-num">1</div>
+          <h3>Elegir x<sub>i</sub></h3>
+          <p>Se recorre cada instancia de la clase minoritaria (o una muestra aleatoria si N &lt; 100%).</p>
+        </article>
+        <article class="step-card">
+          <div class="step-num">2</div>
+          <h3>Buscar k vecinos</h3>
+          <p>Se calculan las distancias (normalmente euclidiana) solo contra puntos de la <strong>clase minoritaria</strong>.</p>
+        </article>
+        <article class="step-card">
+          <div class="step-num">3</div>
+          <h3>Sortear vecino y λ</h3>
+          <p>Se escoge al azar uno de los <em>k</em> vecinos (x<sub>zi</sub>) y un factor λ entre 0 y 1.</p>
+        </article>
+        <article class="step-card">
+          <div class="step-num">4</div>
+          <h3>Crear punto sintético</h3>
+          <p>Se calcula x<sub>nuevo</sub> sobre el segmento entre x<sub>i</sub> y x<sub>zi</sub> y se agrega al entrenamiento.</p>
+        </article>
+      </div>
+
+      <details class="pseudocode-box" open>
+        <summary>Ver pseudocódigo de SMOTE</summary>
+        <pre><code>Algoritmo SMOTE(MuestrasMinoritarias T, Porcentaje N, Vecinos k):
+  1. Si N &lt; 100: seleccionar aleatoriamente (N/100)*|T| muestras y fijar N = 100
+  2. cantidadPorPunto = N / 100
+  3. Sinteticos = []
+  4. Para cada muestra x_i en T:
+       a. Encontrar los k vecinos más cercanos de x_i dentro de T
+       b. Repetir cantidadPorPunto veces:
+            - Elegir al azar un vecino x_zi entre los k vecinos
+            - Generar λ ~ Uniforme(0, 1)
+            - x_nuevo = x_i + λ * (x_zi - x_i)
+            - Agregar x_nuevo a Sinteticos
+  5. Devolver Sinteticos</code></pre>
+      </details>
+    </section>
+
+    <!-- Sección 4: Buenas prácticas y variantes -->
+    <section id="cuidados" class="card-section">
+      <div class="section-header">
+        <span class="step-pill">04 · En producción</span>
+        <h2>Errores comunes, limitaciones y variantes</h2>
+      </div>
+
+      <div class="tips-grid">
+        <article class="tip-card">
+          <h3>Evita la fuga de datos (Data Leakage)</h3>
+          <p>
+            <strong>Nunca</strong> apliques SMOTE antes de dividir en entrenamiento y prueba (o antes de la validación cruzada).
+            Hazlo únicamente sobre el conjunto de entrenamiento (por ejemplo, dentro de un <code>Pipeline</code> de <code>imblearn</code>).
+          </p>
+        </article>
+        <article class="tip-card">
+          <h3>Escala tus variables primero</h3>
+          <p>
+            Como SMOTE usa distancia euclidiana para hallar los <em>k</em> vecinos, una variable en miles (ej. salario)
+            dominará sobre otra entre 0 y 1 (ej. tasa). Normaliza o estandariza antes.
+          </p>
+        </article>
+        <article class="tip-card">
+          <h3>Cuidado con el ruido y fronteras</h3>
+          <p>
+            Si un punto minoritario aislado cae dentro de la zona mayoritaria, SMOTE puede trazar puentes sintéticos
+            en territorio contrario. En esos casos conviene usar variantes como <strong>Borderline-SMOTE</strong> o limpiar con <a href="../tomeklinks/index.html"><strong>Tomek Links</strong></a> / <strong>ENN</strong>.
+          </p>
+        </article>
+        <article class="tip-card">
+          <h3>Variantes populares</h3>
+          <p>
+            <strong>Borderline-SMOTE:</strong> solo genera cerca de la frontera difícil.
+            <strong>ADASYN:</strong> genera más muestras donde hay mayor dificultad.
+            <strong>SMOTE-NC:</strong> soporta variables numéricas y categóricas combinadas.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Sección 5: Mini Quiz -->
+    <section id="quiz" class="card-section">
+      <div class="section-header">
+        <span class="step-pill">05 · Autoevaluación</span>
+        <h2>Comprueba lo aprendido</h2>
+      </div>
+      <div id="quizContainer" class="quiz-grid"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>
+        Proyecto educativo interactivo · Algoritmo SMOTE (Chawla, Bowyer, Hall &amp; Kegelmeyer, 2002)
+      </p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

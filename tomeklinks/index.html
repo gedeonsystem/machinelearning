@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tomek Links explicado paso a paso | Machine Learning Interactivo</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="container hero-inner">
+      <div class="badge">Machine Learning · Manejo de Datos Desbalanceados</div>
+      <h1>Algoritmo <span>Tomek Links</span> explicado de forma visual e interactiva</h1>
+      <p class="hero-subtitle">
+        <strong>Tomek Links</strong> (Ivan Tomek, 1976): identifica pares de puntos de
+        <em>clases opuestas</em> que son mutuamente los vecinos más cercanos entre sí.
+        Esos pares delatan <strong>ruido o solapamiento en la frontera</strong>, y eliminarlos
+        (submuestreo o limpieza) deja una frontera de decisión más nítida.
+      </p>
+      <nav class="quick-nav" aria-label="Secciones principales">
+        <a href="#problema">1. ¿Por qué Tomek Links?</a>
+        <a href="#simulador">2. Simulador interactivo</a>
+        <a href="#matematica">3. Definición y pasos</a>
+        <a href="#cuidados">4. Buenas prácticas</a>
+        <a href="#quiz">5. Comprueba lo aprendido</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Sección 1: El problema -->
+    <section id="problema" class="card-section">
+      <div class="section-header">
+        <span class="step-pill">01 · Intuición</span>
+        <h2>El problema: fronteras borrosas y solapamiento de clases</h2>
+      </div>
+      <p>
+        En datasets desbalanceados o ruidosos, puntos de clases distintas quedan <strong>mezclados cerca de la frontera</strong>:
+        un punto mayoritario "invade" la zona minoritaria (o viceversa). Estos vecinos enfrentados confunden al clasificador
+        y empeoran especialmente el reconocimiento de la clase minoritaria. Mientras que <strong>SMOTE</strong> agrega
+        ejemplos sintéticos (sobremuestreo), <strong>Tomek Links</strong> hace lo contrario: <em>quita</em> los puntos
+        conflictivos de la frontera (submuestreo / limpieza).
+      </p>
+
+      <div class="comparison-grid">
+        <article class="info-card warn">
+          <h3>Submuestreo aleatorio (Borrar al azar)</h3>
+          <p>
+            Elimina puntos mayoritarios elegidos al azar hasta equilibrar las clases.
+          </p>
+          <ul>
+            <li>Puede descartar ejemplos <strong>valiosos e informativos</strong>.</li>
+            <li>No distingue entre puntos "seguros" y puntos de frontera.</li>
+            <li>El resultado varía mucho entre ejecuciones (alta varianza).</li>
+          </ul>
+        </article>
+
+        <article class="info-card success">
+          <h3>Tomek Links (Borrar con criterio)</h3>
+          <p>
+            Solo elimina puntos que forman un <em>Tomek link</em>: pares de clases opuestas que son
+            mutuamente sus vecinos más cercanos.
+          </p>
+          <ul>
+            <li>Ataca exactamente el <strong>ruido y el solapamiento</strong> en la frontera.</li>
+            <li>Produce una frontera de decisión más limpia y separable.</li>
+            <li>Dos modos: quitar solo la mayoritaria (submuestreo) o ambas (limpieza).</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- Sección 2: Simulador Interactivo -->
+    <section id="simulador" class="card-section">
+      <div class="section-header">
+        <span class="step-pill">02 · Laboratorio visual</span>
+        <h2>Simulador interactivo paso a paso</h2>
+      </div>
+      <p>
+        Explora cómo el algoritmo recorre cada punto <strong>x<sub>i</sub></strong>, busca su
+        <strong>vecino más cercano x<sub>j</sub></strong>, y comprueba las dos condiciones del Tomek link:
+        que sean de <strong>clases opuestas</strong> y que la cercanía sea <strong>recíproca</strong>
+        (cada uno es el vecino más cercano del otro).
+      </p>
+
+      <div class="simulator-layout">
+        <!-- Columna izquierda: Canvas y leyenda -->
+        <div class="canvas-panel">
+          <div class="canvas-toolbar">
+            <div class="mode-group" role="group" aria-label="Modo de clic en el lienzo">
+              <span class="toolbar-label">Clic en el gráfico:</span>
+              <button type="button" class="chip-btn active" data-click-mode="minority">+ Minoritaria</button>
+              <button type="button" class="chip-btn" data-click-mode="majority">+ Mayoritaria</button>
+              <button type="button" class="chip-btn" data-click-mode="inspect">Inspeccionar</button>
+            </div>
+            <button type="button" id="btnRestaurarEliminados" class="ghost-btn">Restaurar eliminados</button>
+          </div>
+
+          <div class="canvas-wrapper">
+            <canvas id="tomekCanvas" width="720" height="460" aria-label="Espacio de características 2D para simular Tomek Links"></canvas>
+          </div>
+
+          <div class="legend" aria-label="Leyenda del gráfico">
+            <div class="legend-item">
+              <span class="dot majority"></span>
+              <span>Clase mayoritaria (0)</span>
+            </div>
+            <div class="legend-item">
+              <span class="dot minority"></span>
+              <span>Clase minoritaria (1)</span>
+            </div>
+            <div class="legend-item">
+              <span class="dot active-point"></span>
+              <span>Punto en análisis x<sub>i</sub></span>
+            </div>
+            <div class="legend-item">
+              <span class="line-link"></span>
+              <span>Tomek link detectado</span>
+            </div>
+            <div class="legend-item">
+              <span class="dot removed"></span>
+              <span>Punto eliminado</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Columna derecha: Controles y bitácora matemática -->
+        <aside class="controls-panel">
+          <div class="control-box">
+            <label for="datasetSelect">Escenario de datos</label>
+            <select id="datasetSelect">
+              <option value="overlap">Frontera con solapamiento</option>
+              <option value="noise">Ruido dentro de la mayoría</option>
+              <option value="clean">Clases bien separadas (sin links)</option>
+              <option value="empty">Lienzo vacío (dibuja tus puntos)</option>
+            </select>
+          </div>
+
+          <div class="control-box">
+            <label for="removalModeSelect">Estrategia de eliminación</label>
+            <select id="removalModeSelect">
+              <option value="majority">Solo clase mayoritaria (submuestreo)</option>
+              <option value="both">Ambos puntos del par (limpieza)</option>
+            </select>
+            <small id="removalHint" class="hint-text">Modo clásico: se elimina únicamente el punto mayoritario de cada link.</small>
+          </div>
+
+          <div class="action-buttons">
+            <button type="button" id="btnPaso" class="primary-btn">Siguiente paso (1 → 4)</button>
+            <button type="button" id="btnDetectarTodos" class="secondary-btn">Detectar todos los links</button>
+            <button type="button" id="btnEliminar" class="accent-btn">Eliminar según estrategia</button>
+            <button type="button" id="btnReiniciarDataset" class="ghost-btn full-width">Restaurar escenario</button>
+          </div>
+
+          <!-- Estado actual paso a paso -->
+          <div class="step-inspector" aria-live="polite">
+            <div class="inspector-header">
+              <span id="stepStageBadge" class="stage-pill">Listo</span>
+              <strong>Cálculo en vivo</strong>
+            </div>
+            <p id="stepDescription" class="step-desc">
+              Pulsa <strong>Siguiente paso</strong> para analizar punto por punto o
+              <strong>Detectar todos los links</strong> para encontrarlos de una vez.
+            </p>
+            <div id="mathLiveBox" class="math-live-box">
+              Esperando selección de <code>x_i</code>...
+            </div>
+          </div>
+
+          <!-- Métricas de balanceo -->
+          <div class="metrics-card">
+            <div class="metrics-row">
+              <div>
+                <span class="metric-label">Mayoritaria</span>
+                <strong id="countMajority">0</strong>
+              </div>
+              <div>
+                <span class="metric-label">Minoritaria</span>
+                <strong id="countMinority">0</strong>
+              </div>
+              <div>
+                <span class="metric-label">Tomek links</span>
+                <strong id="countLinks">0</strong>
+              </div>
+              <div>
+                <span class="metric-label">Eliminados</span>
+                <strong id="countRemoved">0</strong>
+              </div>
+            </div>
+            <div class="balance-bar" aria-label="Proporción de clases">
+              <div id="barMajority" class="bar-seg majority" style="width: 80%"></div>
+              <div id="barMinority" class="bar-seg minority" style="width: 20%"></div>
+            </div>
+            <div class="ratio-line">Razón (Min : May): <strong id="ratioDisplay">1 : 1</strong></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Sección 3: Definición formal y Pseudocódigo -->
+    <section id="matematica" class="card-section">
+      <div class="section-header">
+        <span class="step-pill">03 · Fundamento</span>
+        <h2>La definición formal y los 4 pasos de Tomek Links</h2>
+      </div>
+
+      <div class="formula-banner">
+        <div class="formula-title">Definición de un Tomek link</div>
+        <div class="formula-eq">
+          (x<sub>i</sub>, x<sub>j</sub>) es Tomek link &nbsp;⟺&nbsp;
+          clase(x<sub>i</sub>) ≠ clase(x<sub>j</sub>) &nbsp;∧&nbsp;
+          ∄ x<sub>l</sub> : d(x<sub>i</sub>, x<sub>l</sub>) &lt; d(x<sub>i</sub>, x<sub>j</sub>)
+          &nbsp;∨&nbsp; d(x<sub>j</sub>, x<sub>l</sub>) &lt; d(x<sub>i</sub>, x<sub>j</sub>)
+        </div>
+        <p class="formula-caption">
+          En palabras: <strong>x<sub>i</sub></strong> y <strong>x<sub>j</sub></strong> son de clases opuestas y
+          <em>no existe ningún otro punto</em> más cercano a cualquiera de los dos. Es decir, son
+          <strong>mutuamente sus vecinos más cercanos</strong>. Si un par así existe, uno de los dos
+          es ruido o ambos están justo sobre la frontera.
+        </p>
+      </div>
+
+      <div class="steps-grid">
+        <article class="step-card">
+          <div class="step-num">1</div>
+          <h3>Elegir x<sub>i</sub></h3>
+          <p>Se recorre cada instancia del dataset (de cualquiera de las dos clases).</p>
+        </article>
+        <article class="step-card">
+          <div class="step-num">2</div>
+          <h3>Hallar su vecino x<sub>j</sub></h3>
+          <p>Se busca el vecino más cercano de x<sub>i</sub> entre <strong>todos</strong> los puntos usando distancia euclidiana.</p>
+        </article>
+        <article class="step-card">
+          <div class="step-num">3</div>
+          <h3>Verificar condiciones</h3>
+          <p>¿Son de <strong>clases opuestas</strong>? ¿El vecino más cercano de x<sub>j</sub> es a su vez x<sub>i</sub> (reciprocidad)?</p>
+        </article>
+        <article class="step-card">
+          <div class="step-num">4</div>
+          <h3>Marcar y eliminar</h3>
+          <p>Si ambas condiciones se cumplen, el par es un Tomek link: se elimina el punto mayoritario (o ambos).</p>
+        </article>
+      </div>
+
+      <details class="pseudocode-box" open>
+        <summary>Ver pseudocódigo de Tomek Links</summary>
+        <pre><code>Algoritmo TomekLinks(Dataset D, Estrategia E):
+  1. Links = []
+  2. Para cada muestra x_i en D:
+       a. x_j = vecino más cercano de x_i en D (distancia euclidiana)
+       b. Si clase(x_i) == clase(x_j): continuar (no puede ser link)
+       c. Si el vecino más cercano de x_j es x_i (reciprocidad):
+            - Agregar el par (x_i, x_j) a Links (sin duplicados)
+  3. Para cada par (a, b) en Links:
+       - Si E == "submuestreo": eliminar solo el punto de la clase mayoritaria
+       - Si E == "limpieza":    eliminar ambos puntos
+  4. Devolver D sin los puntos eliminados</code></pre>
+      </details>
+    </section>
+
+    <!-- Sección 4: Buenas prácticas y combinaciones -->
+    <section id="cuidados" class="card-section">
+      <div class="section-header">
+        <span class="step-pill">04 · En producción</span>
+        <h2>Errores comunes, limitaciones y combinaciones</h2>
+      </div>
+
+      <div class="tips-grid">
+        <article class="tip-card">
+          <h3>No equilibra por sí solo</h3>
+          <p>
+            Tomek Links elimina <strong>pocos puntos</strong> (solo los de la frontera conflictiva), así que rara vez
+            iguala las clases. Úsalo como <em>limpieza</em>, no como método único de balanceo. Para desbalanceos
+            fuertes combínalo con sobremuestreo.
+          </p>
+        </article>
+        <article class="tip-card">
+          <h3>El combo estrella: SMOTE + Tomek</h3>
+          <p>
+            Primero <a href="../smote/index.html">SMOTE</a> genera sintéticos (que a veces invaden la zona contraria)
+            y después Tomek Links <strong>limpia los puentes ruidosos</strong> que quedaron en la frontera.
+            En <code>imblearn</code> está listo como <code>SMOTETomek</code>.
+          </p>
+        </article>
+        <article class="tip-card">
+          <h3>Escala tus variables primero</h3>
+          <p>
+            Igual que SMOTE, el algoritmo depende de la <strong>distancia euclidiana</strong>: una variable en miles
+            dominará sobre otra entre 0 y 1. Normaliza o estandariza antes de buscar vecinos.
+          </p>
+        </article>
+        <article class="tip-card">
+          <h3>Evita la fuga de datos (Data Leakage)</h3>
+          <p>
+            Aplica Tomek Links <strong>solo sobre el conjunto de entrenamiento</strong> (o dentro de cada fold de la
+            validación cruzada). El conjunto de prueba debe conservar la distribución real, con su ruido incluido.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Sección 5: Mini Quiz -->
+    <section id="quiz" class="card-section">
+      <div class="section-header">
+        <span class="step-pill">05 · Autoevaluación</span>
+        <h2>Comprueba lo aprendido</h2>
+      </div>
+      <div id="quizContainer" class="quiz-grid"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>
+        Proyecto educativo interactivo · Tomek Links (Ivan Tomek, 1976) ·
+        <a href="../smote/index.html">Ver también: SMOTE</a>
+      </p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
