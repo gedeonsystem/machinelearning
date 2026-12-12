@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>scale_pos_weight explicado paso a paso | Machine Learning Interactivo</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="container hero-inner">
+      <div class="badge">Machine Learning · Manejo de Datos Desbalanceados</div>
+      <h1>Parámetro <span>scale_pos_weight</span> explicado de forma visual e interactiva</h1>
+      <p class="hero-subtitle">
+        <strong>scale_pos_weight</strong> (XGBoost / LightGBM): en lugar de modificar los datos
+        como SMOTE o Tomek Links, este parámetro modifica la <em>función de pérdida</em>:
+        cada error sobre la clase positiva (minoritaria) pesa <strong>N<sub>neg</sub> / N<sub>pos</sub></strong>
+        veces más. Es la vía del <em>aprendizaje sensible al costo</em>.
+      </p>
+      <nav class="quick-nav" aria-label="Secciones principales">
+        <a href="#problema">1. ¿Por qué ponderar?</a>
+        <a href="#simulador">2. Simulador interactivo</a>
+        <a href="#matematica">3. Fórmula y pasos</a>
+        <a href="#cuidados">4. Buenas prácticas</a>
+        <a href="#quiz">5. Comprueba lo aprendido</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Sección 1: El problema -->
+    <section id="problema" class="card-section">
+      <div class="section-header">
+        <span class="step-pill">01 · Intuición</span>
+        <h2>Dos caminos: cambiar los datos o cambiar la pérdida</h2>
+      </div>
+      <p>
+        Con clases desbalanceadas, un modelo que minimiza la pérdida "normal" aprende que ignorar a la clase
+        minoritaria sale barato: equivocarse en 5 positivos cuesta lo mismo que en 5 negativos, pero hay 95 negativos
+        empujando la frontera. Hay dos familias de soluciones: a <strong>nivel de datos</strong> (remuestrear:
+        SMOTE, Tomek Links) y a <strong>nivel de algoritmo</strong> (ponderar la pérdida: <code>scale_pos_weight</code>,
+        <code>class_weight</code>).
+      </p>
+
+      <div class="comparison-grid">
+        <article class="info-card warn">
+          <h3>Nivel de datos (Remuestreo)</h3>
+          <p>
+            SMOTE crea puntos sintéticos; Tomek Links elimina puntos conflictivos.
+          </p>
+          <ul>
+            <li>Cambia el dataset: más filas (lento) o menos filas (pierde información).</li>
+            <li>SMOTE puede generar ruido en la frontera.</li>
+            <li>Requiere un paso extra en el pipeline (y cuidar el data leakage).</li>
+          </ul>
+        </article>
+
+        <article class="info-card success">
+          <h3>Nivel de algoritmo (scale_pos_weight)</h3>
+          <p>
+            Multiplica el gradiente de cada ejemplo positivo por un peso: errar en un positivo
+            "duele" tanto como errar en varios negativos.
+          </p>
+          <ul>
+            <li>No toca los datos: <strong>cero costo</strong> de memoria o tiempo extra.</li>
+            <li>Un solo hiperparámetro con heurística clara: <code>N_neg / N_pos</code>.</li>
+            <li>Nativo en XGBoost, LightGBM y CatBoost; equivalente a <code>class_weight</code> en sklearn.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- Sección 2: Simulador Interactivo -->
+    <section id="simulador" class="card-section">
+      <div class="section-header">
+        <span class="step-pill">02 · Laboratorio visual</span>
+        <h2>Simulador interactivo: mueve la frontera con el peso</h2>
+      </div>
+      <p>
+        Este laboratorio entrena <strong>en vivo</strong> un clasificador logístico con pérdida ponderada.
+        Mueve el deslizador de <strong>scale_pos_weight</strong> y observa cómo la frontera de decisión
+        se desplaza hacia la clase negativa: el modelo prefiere "arriesgarse" con los negativos antes que
+        perder un positivo. La frontera gris punteada muestra el modelo <em>sin ponderar</em> (peso = 1) para comparar.
+      </p>
+
+      <div class="simulator-layout">
+        <!-- Columna izquierda: Canvas y leyenda -->
+        <div class="canvas-panel">
+          <div class="canvas-toolbar">
+            <div class="mode-group" role="group" aria-label="Modo de clic en el lienzo">
+              <span class="toolbar-label">Clic en el gráfico:</span>
+              <button type="button" class="chip-btn active" data-click-mode="positive">+ Positiva (minoritaria)</button>
+              <button type="button" class="chip-btn" data-click-mode="negative">+ Negativa (mayoritaria)</button>
+            </div>
+          </div>
+
+          <div class="canvas-wrapper">
+            <canvas id="spwCanvas" width="720" height="460" aria-label="Espacio de características 2D con frontera de decisión ponderada"></canvas>
+          </div>
+
+          <div class="legend" aria-label="Leyenda del gráfico">
+            <div class="legend-item">
+              <span class="dot negative"></span>
+              <span>Clase negativa (0)</span>
+            </div>
+            <div class="legend-item">
+              <span class="dot positive"></span>
+              <span>Clase positiva (1)</span>
+            </div>
+            <div class="legend-item">
+              <span class="line-weighted"></span>
+              <span>Frontera ponderada</span>
+            </div>
+            <div class="legend-item">
+              <span class="line-baseline"></span>
+              <span>Frontera sin ponderar (peso = 1)</span>
+            </div>
+            <div class="legend-item">
+              <span class="region-sample"></span>
+              <span>Región predicha positiva</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Columna derecha: Controles y bitácora matemática -->
+        <aside class="controls-panel">
+          <div class="control-box">
+            <label for="datasetSelect">Escenario de datos</label>
+            <select id="datasetSelect">
+              <option value="overlap">Desbalanceo con solapamiento</option>
+              <option value="extreme">Desbalanceo extremo (≈ 1 : 10)</option>
+              <option value="separable">Clases bien separadas</option>
+              <option value="empty">Lienzo vacío (dibuja tus puntos)</option>
+            </select>
+          </div>
+
+          <div class="control-box">
+            <div class="label-row">
+              <label for="spwSlider">scale_pos_weight</label>
+              <span id="spwBadge" class="value-badge">1.0</span>
+            </div>
+            <input type="range" id="spwSlider" min="0.5" max="20" step="0.5" value="1" />
+            <small id="spwHint" class="hint-text">Peso = 1: pérdida estándar sin corrección.</small>
+          </div>
+
+          <div class="action-buttons">
+            <button type="button" id="btnPaso" class="primary-btn">Siguiente paso (1 → 4)</button>
+            <button type="button" id="btnAuto" class="secondary-btn">Peso automático: N_neg / N_pos</button>
+            <button type="button" id="btnReiniciarDataset" class="ghost-btn full-width">Restaurar escenario</button>
+          </div>
+
+          <!-- Estado actual paso a paso -->
+          <div class="step-inspector" aria-live="polite">
+            <div class="inspector-header">
+              <span id="stepStageBadge" class="stage-pill">Listo</span>
+              <strong>Cálculo en vivo</strong>
+            </div>
+            <p id="stepDescription" class="step-desc">
+              Mueve el deslizador o pulsa <strong>Siguiente paso</strong> para recorrer el razonamiento completo
+              del parámetro.
+            </p>
+            <div id="mathLiveBox" class="math-live-box">
+              Esperando entrenamiento...
+            </div>
+          </div>
+
+          <!-- Métricas -->
+          <div class="metrics-card">
+            <div class="metrics-row">
+              <div>
+                <span class="metric-label">Negativa (0)</span>
+                <strong id="countNegative">0</strong>
+              </div>
+              <div>
+                <span class="metric-label">Positiva (1)</span>
+                <strong id="countPositive">0</strong>
+              </div>
+              <div>
+                <span class="metric-label">Peso heurístico</span>
+                <strong id="heuristicDisplay">—</strong>
+              </div>
+              <div>
+                <span class="metric-label">Peso en uso</span>
+                <strong id="spwDisplay">1.0</strong>
+              </div>
+            </div>
+
+            <div class="confusion-wrap">
+              <table class="confusion-table" aria-label="Matriz de confusión del modelo ponderado">
+                <thead>
+                  <tr>
+                    <th></th>
+                    <th>Pred 0</th>
+                    <th>Pred 1</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th>Real 0</th>
+                    <td id="cmTN" class="cm-good">0</td>
+                    <td id="cmFP" class="cm-bad">0</td>
+                  </tr>
+                  <tr>
+                    <th>Real 1</th>
+                    <td id="cmFN" class="cm-bad">0</td>
+                    <td id="cmTP" class="cm-good">0</td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="scores-list">
+                <div class="score-row">
+                  <span>Recall (pos)</span>
+                  <strong id="scoreRecall">—</strong>
+                  <small id="deltaRecall" class="delta"></small>
+                </div>
+                <div class="score-row">
+                  <span>Precision (pos)</span>
+                  <strong id="scorePrecision">—</strong>
+                  <small id="deltaPrecision" class="delta"></small>
+                </div>
+                <div class="score-row">
+                  <span>F1 (pos)</span>
+                  <strong id="scoreF1">—</strong>
+                  <small id="deltaF1" class="delta"></small>
+                </div>
+              </div>
+            </div>
+            <small class="hint-text">Los deltas (▲▼) comparan contra el modelo sin ponderar (peso = 1).</small>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Sección 3: Matemática y Pseudocódigo -->
+    <section id="matematica" class="card-section">
+      <div class="section-header">
+        <span class="step-pill">03 · Fundamento</span>
+        <h2>La fórmula y los 4 pasos de scale_pos_weight</h2>
+      </div>
+
+      <div class="formula-banner">
+        <div class="formula-title">Heurística del peso y pérdida logística ponderada</div>
+        <div class="formula-eq">
+          scale_pos_weight = N<sub>neg</sub> / N<sub>pos</sub>
+        </div>
+        <div class="formula-eq secondary">
+          L = −Σ [ <strong>sp</strong> · y<sub>i</sub> · log(p<sub>i</sub>) + (1 − y<sub>i</sub>) · log(1 − p<sub>i</sub>) ]
+        </div>
+        <p class="formula-caption">
+          Donde <strong>sp</strong> es el peso, <strong>y<sub>i</sub></strong> la clase real (1 = positiva) y
+          <strong>p<sub>i</sub></strong> la probabilidad predicha. Si <strong>sp</strong> = N<sub>neg</sub>/N<sub>pos</sub>,
+          la clase positiva contribuye a la pérdida (y al gradiente) tanto como la negativa, como si el dataset estuviera balanceado.
+        </p>
+      </div>
+
+      <div class="steps-grid">
+        <article class="step-card">
+          <div class="step-num">1</div>
+          <h3>Contar las clases</h3>
+          <p>Se cuentan los ejemplos negativos (N<sub>neg</sub>) y positivos (N<sub>pos</sub>) <strong>del conjunto de entrenamiento</strong>.</p>
+        </article>
+        <article class="step-card">
+          <div class="step-num">2</div>
+          <h3>Calcular el peso</h3>
+          <p>Punto de partida: sp = N<sub>neg</sub> / N<sub>pos</sub>. Luego se afina con validación (puede convenir menos).</p>
+        </article>
+        <article class="step-card">
+          <div class="step-num">3</div>
+          <h3>Ponderar la pérdida</h3>
+          <p>Cada positivo multiplica su gradiente y hessiano por sp: errar en 1 positivo ≈ errar en sp negativos.</p>
+        </article>
+        <article class="step-card">
+          <div class="step-num">4</div>
+          <h3>Entrenar y evaluar</h3>
+          <p>La frontera se desplaza hacia la clase negativa: sube el <strong>recall</strong> del positivo a cambio de algo de <strong>precision</strong>.</p>
+        </article>
+      </div>
+
+      <details class="pseudocode-box" open>
+        <summary>Ver uso en XGBoost / LightGBM (Python)</summary>
+        <pre><code># Heurística: razón entre clases del conjunto de ENTRENAMIENTO
+neg, pos = (y_train == 0).sum(), (y_train == 1).sum()
+spw = neg / pos            # p. ej. 950 / 50 = 19.0
+
+# XGBoost
+modelo = xgboost.XGBClassifier(
+    scale_pos_weight=spw,
+    eval_metric="aucpr"    # métrica adecuada para desbalanceo
+)
+
+# LightGBM (equivalente)
+modelo = lightgbm.LGBMClassifier(scale_pos_weight=spw)
+# ... o bien is_unbalance=True para que lo calcule solo
+
+# scikit-learn (misma idea con class_weight)
+modelo = LogisticRegression(class_weight={0: 1.0, 1: spw})
+
+modelo.fit(X_train, y_train)</code></pre>
+      </details>
+    </section>
+
+    <!-- Sección 4: Buenas prácticas -->
+    <section id="cuidados" class="card-section">
+      <div class="section-header">
+        <span class="step-pill">04 · En producción</span>
+        <h2>Errores comunes, limitaciones y consejos</h2>
+      </div>
+
+      <div class="tips-grid">
+        <article class="tip-card">
+          <h3>Distorsiona las probabilidades</h3>
+          <p>
+            Con sp &gt; 1 las probabilidades predichas quedan <strong>infladas</strong> para la clase positiva:
+            sirven para ordenar (AUC, ranking) pero no como probabilidades reales. Si necesitas probabilidades
+            calibradas, recalibra después (Platt / isotónica) o usa <code>max_delta_step</code> en vez de ponderar.
+          </p>
+        </article>
+        <article class="tip-card">
+          <h3>La heurística es el inicio, no el final</h3>
+          <p>
+            <code>N_neg / N_pos</code> es solo un punto de partida. Trátalo como hiperparámetro: prueba valores entre
+            1 y la heurística (p. ej. con búsqueda en escala logarítmica) optimizando <strong>F1, AUC-PR o recall</strong>
+            según el costo real de cada error.
+          </p>
+        </article>
+        <article class="tip-card">
+          <h3>No lo combines a ciegas con SMOTE</h3>
+          <p>
+            Aplicar <a href="../smote/index.html">SMOTE</a> <em>y además</em> un sp alto <strong>sobrecorrige</strong>:
+            el modelo se vuelca hacia los positivos y la precision se desploma. Elige una de las dos vías,
+            o combínalas con pesos moderados y valida siempre.
+          </p>
+        </article>
+        <article class="tip-card">
+          <h3>Mide con la métrica correcta</h3>
+          <p>
+            Con desbalanceo, la exactitud (accuracy) engaña. Evalúa con <strong>AUC-PR, F1, recall y la matriz de
+            confusión</strong>, y calcula el peso solo con el conjunto de entrenamiento (dentro de cada fold si haces
+            validación cruzada) para evitar fuga de datos.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Sección 5: Mini Quiz -->
+    <section id="quiz" class="card-section">
+      <div class="section-header">
+        <span class="step-pill">05 · Autoevaluación</span>
+        <h2>Comprueba lo aprendido</h2>
+      </div>
+      <div id="quizContainer" class="quiz-grid"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>
+        Proyecto educativo interactivo · scale_pos_weight (XGBoost / LightGBM) ·
+        <a href="../index.html">Inicio</a> ·
+        <a href="../smote/index.html">SMOTE</a> ·
+        <a href="../tomeklinks/index.html">Tomek Links</a>
+      </p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
