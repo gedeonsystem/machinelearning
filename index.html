@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notas de estudio para Machine Learning And Predictions</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --smote: #10b981;
+      --tomek: #e11d48;
+      --radius: 14px;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .container {
+      width: min(1080px, 92vw);
+      margin: 0 auto;
+    }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #1e3a8a 100%);
+      color: #f8fafc;
+      padding: 3.25rem 0 2.75rem;
+      border-bottom: 4px solid var(--primary);
+    }
+
+    .hero-inner {
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .badge {
+      align-self: flex-start;
+      background: rgba(59, 130, 246, 0.2);
+      border: 1px solid rgba(147, 197, 253, 0.4);
+      color: #bfdbfe;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: clamp(1.9rem, 3.4vw, 2.8rem);
+      line-height: 1.18;
+    }
+
+    .hero h1 span {
+      color: #34d399;
+    }
+
+    .hero-subtitle {
+      margin: 0;
+      max-width: 72ch;
+      color: #cbd5e1;
+      font-size: 1.05rem;
+    }
+
+    /* Grid de temas */
+    main {
+      flex: 1;
+      padding: 2.25rem 0 3rem;
+    }
+
+    .section-title {
+      margin: 0 0 1.1rem;
+      font-size: 1.35rem;
+    }
+
+    .topics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .topic-card {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      box-shadow: var(--shadow);
+      text-decoration: none;
+      color: var(--text);
+      border-top: 5px solid var(--border);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .topic-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12);
+    }
+
+    .topic-card.smote {
+      border-top-color: var(--smote);
+    }
+
+    .topic-card.tomek {
+      border-top-color: var(--tomek);
+    }
+
+    .topic-pill {
+      align-self: flex-start;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 0.2rem 0.65rem;
+      border-radius: 999px;
+    }
+
+    .topic-card.smote .topic-pill {
+      background: #ecfdf5;
+      color: #047857;
+    }
+
+    .topic-card.tomek .topic-pill {
+      background: #fff1f2;
+      color: #be123c;
+    }
+
+    .topic-card h2 {
+      margin: 0;
+      font-size: 1.35rem;
+    }
+
+    .topic-card p {
+      margin: 0;
+      font-size: 0.94rem;
+      color: var(--text-muted);
+    }
+
+    .topic-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.2rem;
+    }
+
+    .tag {
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+    }
+
+    .topic-cta {
+      margin-top: auto;
+      padding-top: 0.6rem;
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    .topic-card.smote .topic-cta {
+      color: #047857;
+    }
+
+    .topic-card.tomek .topic-cta {
+      color: #be123c;
+    }
+
+    /* Tarjeta de próximos temas */
+    .topic-card.soon {
+      border-top-color: #cbd5e1;
+      background: var(--surface-alt);
+      cursor: default;
+    }
+
+    .topic-card.soon:hover {
+      transform: none;
+      box-shadow: var(--shadow);
+    }
+
+    .topic-card.soon .topic-pill {
+      background: #e2e8f0;
+      color: #475569;
+    }
+
+    /* Footer */
+    .footer {
+      padding: 1.5rem 0 2.5rem;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.86rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="container hero-inner">
+      <div class="badge">Proyecto educativo · Páginas interactivas</div>
+      <h1>Notas de estudio para <span>Machine Learning And Predictions</span></h1>
+      <p class="hero-subtitle">
+        Colección de explicaciones visuales e interactivas sobre algoritmos de
+        <strong>manejo de datos desbalanceados</strong>. Cada tema incluye intuición,
+        un simulador paso a paso, la fundamentación matemática, buenas prácticas y un mini quiz.
+      </p>
+    </div>
+  </header>
+
+  <main class="container">
+    <h2 class="section-title">Temas disponibles</h2>
+    <div class="topics-grid">
+      <a class="topic-card smote" href="smote/index.html">
+        <span class="topic-pill">Sobremuestreo</span>
+        <h2>SMOTE</h2>
+        <p>
+          <strong>Synthetic Minority Over-sampling Technique</strong> (Chawla et al., 2002).
+          Genera muestras sintéticas nuevas de la clase minoritaria interpolando entre
+          cada punto y sus <em>k</em> vecinos más cercanos.
+        </p>
+        <div class="topic-tags">
+          <span class="tag">k-NN</span>
+          <span class="tag">Interpolación</span>
+          <span class="tag">Simulador interactivo</span>
+          <span class="tag">Quiz</span>
+        </div>
+        <span class="topic-cta">Ir a la lección →</span>
+      </a>
+
+      <a class="topic-card tomek" href="tomeklinks/index.html">
+        <span class="topic-pill">Submuestreo / Limpieza</span>
+        <h2>Tomek Links</h2>
+        <p>
+          <strong>Tomek Links</strong> (Ivan Tomek, 1976). Detecta pares de clases opuestas
+          que son mutuamente sus vecinos más cercanos y los elimina para limpiar
+          el ruido y el solapamiento de la frontera de decisión.
+        </p>
+        <div class="topic-tags">
+          <span class="tag">Vecino más cercano</span>
+          <span class="tag">Reciprocidad</span>
+          <span class="tag">Simulador interactivo</span>
+          <span class="tag">Quiz</span>
+        </div>
+        <span class="topic-cta">Ir a la lección →</span>
+      </a>
+
+      <div class="topic-card soon">
+        <span class="topic-pill">Próximamente</span>
+        <h2>Más temas en camino</h2>
+        <p>
+          Borderline-SMOTE, ADASYN, ENN (Edited Nearest Neighbours), SMOTETomek
+          y otras técnicas de balanceo y limpieza de datos.
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>Notas de estudio · Machine Learning And Predictions</p>
+    </div>
+  </footer>
+</body>
+</html>
